@@ -237,6 +237,10 @@ def estimar_valor(
     return res[0] if res else None
 
 
+def _es_predicha(m: Dict[str, Any]) -> bool:
+    return (m.get("origen") or "sensor") == "predicha"
+
+
 def detectar_fallas(
     mediciones: List[Dict[str, Any]],
     ahora: Optional[datetime] = None,
@@ -245,12 +249,16 @@ def detectar_fallas(
     """Estado de cada sensor.
 
     estado: "ok" | "sin_dato" (llegó vacío) | "fuera_rango" | "sin_conexion" | "sin_lecturas"
+    Las lecturas auto-registradas con `origen == "predicha"` no ocultan una
+    desconexión real de los sensores físicos.
     """
     ahora = ahora or datetime.now()
+    mediciones_reales = [m for m in mediciones if not _es_predicha(m)]
     ordenadas = sorted(
-        [(a_datetime(m.get("fecha_hora")), m) for m in mediciones if a_datetime(m.get("fecha_hora"))],
+        [(a_datetime(m.get("fecha_hora")), m) for m in mediciones_reales if a_datetime(m.get("fecha_hora"))],
         key=lambda x: x[0],
     )
+    hay_predichas = any(_es_predicha(m) for m in mediciones)
     ultima_t = ordenadas[-1][0] if ordenadas else None
     minutos_sin = int((ahora - ultima_t).total_seconds() // 60) if ultima_t else None
     en_horario = HORA_APERTURA <= ahora.hour < HORA_CIERRE
@@ -264,7 +272,7 @@ def detectar_fallas(
                 ultima_valida = t
                 break
         if not ordenadas:
-            e = "sin_lecturas"
+            e = "sin_conexion" if (hay_predichas and en_horario) else "sin_lecturas"
         else:
             bruto = ordenadas[-1][1].get(var)
             if bruto is None:
@@ -298,15 +306,17 @@ def pronosticar_dia(
         ts = [t for t in ts if t]
         fecha = ts[0].date() if ts else ahora.date()
 
+    mediciones_reales = [m for m in mediciones if not _es_predicha(m)]
     resultado: Dict[str, List[Dict[str, Any]]] = {}
     for var in VARIABLES + ("banistas",):
-        pts = puntos_banistas(aforos_camara) if var == "banistas" else puntos_validos(mediciones, var)
-        if not pts and not perfiles.get(var):
+        pts_todas = puntos_banistas(aforos_camara) if var == "banistas" else puntos_validos(mediciones, var)
+        pts_base = pts_todas if var == "banistas" else puntos_validos(mediciones_reales, var)
+        if not pts_todas and not perfiles.get(var):
             resultado[var] = []
             continue
-        desde = math.floor(pts[-1][0]) + 1 if pts else HORA_APERTURA
+        desde = math.floor(pts_todas[-1][0]) + 1 if pts_todas else HORA_APERTURA
         horas = [float(h) for h in range(max(desde, HORA_APERTURA), hasta_hora + 1)]
-        serie = pronosticar_serie(pts, horas, var, perfiles.get(var))
+        serie = pronosticar_serie(pts_base, horas, var, perfiles.get(var))
         for p in serie:
             p["fecha_hora"] = datetime.combine(fecha, time(hour=int(p.pop("hora")))).isoformat()
         resultado[var] = serie

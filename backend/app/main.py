@@ -29,6 +29,10 @@ from .routers.inventario import router as inventario_router
 from .routers.auditoria import router as auditoria_router
 from .routers.reportes import router as reportes_router
 from .routers.dosificacion import router as dosificacion_router
+from .services.auto_registro_service import (
+    detener_auto_registro_background,
+    iniciar_auto_registro_background,
+)
 
 try:
     from detector_camara import start_camera_service_background, stop_camera_service_background
@@ -52,7 +56,15 @@ async def lifespan(app: FastAPI):
             start_camera_service_background()
         except Exception as e:
             print(f"[Aviso] No se pudo iniciar el servicio de cámara: {e}")
+    try:
+        iniciar_auto_registro_background()
+    except Exception as e:
+        print(f"[Aviso] No se pudo iniciar el auto-registro horario: {e}")
     yield
+    try:
+        detener_auto_registro_background()
+    except Exception:
+        pass
     if iniciar_camara:
         try:
             stop_camera_service_background()

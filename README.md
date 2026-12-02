@@ -1,6 +1,6 @@
 # Sistema de Monitoreo y Dosificación Automática de Químicos
 
-Sistema IoT para el monitoreo de parámetros de una piscina, gestión de dosificación automática y predicción mediante redes neuronales BiLSTM, estructurado bajo una **Arquitectura Cliente-Servidor**.
+Sistema IoT para el monitoreo de parámetros de una piscina, gestión de dosificación automática y predicción mediante redes neuronales LSTM, estructurado bajo una **Arquitectura Cliente-Servidor**.
 
 ---
 
@@ -67,7 +67,7 @@ sistema-piscina/
 │   ├── e2e/                   # Pruebas End-to-End con Playwright
 │   └── package.json
 │
-├── backend/                   # SERVIDOR (FastAPI + IA BiLSTM + IoT + Visión Artificial)
+├── backend/                   # SERVIDOR (FastAPI + IA LSTM + IoT + Visión Artificial)
 │   ├── Dockerfile             # Entorno Python 3.11 con PyTorch CPU optimizado
 │   ├── app/                   # Núcleo de la API REST (FastAPI)
 │   │   ├── main.py            # Punto de entrada del servidor y configuración CORS
@@ -75,7 +75,7 @@ sistema-piscina/
 │   │   ├── db.py              # Conexión a PostgreSQL (Supabase)
 │   │   ├── routers/           # Endpoints REST (monitoreo, dosificación, inventario, auth, caja, reportes, auditoría)
 │   │   └── services/          # Lógica de negocio, control de actuadores e integración LSTM
-│   ├── lstm/                  # Módulo de Inteligencia Artificial (BiLSTM & Pronóstico)
+│   ├── lstm/                  # Módulo de Inteligencia Artificial (LSTM & Pronóstico)
 │   │   ├── data/              # Datasets históricos y transformación por horas
 │   │   ├── models/            # Pesos entrenados (.pth) y escaladores (.joblib)
 │   │   ├── reports/           # Gráficas de aprendizaje y evaluación comparativa
@@ -94,6 +94,6 @@ sistema-piscina/
 
 - **Cliente (Frontend):** React, Vite, TailwindCSS, Recharts, Lucide Icons, Nginx.
 - **Servidor (Backend):** Python, FastAPI, Uvicorn, PostgreSQL (Supabase).
-- **Inteligencia Artificial (en Backend):** PyTorch (BiLSTM), Scikit-Learn, XGBoost, Ultralytics YOLOv8.
+- **Inteligencia Artificial (en Backend):** PyTorch (LSTM), Scikit-Learn, XGBoost, Ultralytics YOLOv8.
 - **IoT y Control Físico (en Backend):** ESP32 / Arduino (C++ / MicroPython), Comunicación HTTP REST y Serial USB.
 - **Contenedores y Despliegue:** Docker, Docker Compose, Nginx Reverse Proxy.

@@ -7,10 +7,12 @@ from typing import Any, Dict, Optional, Tuple
 
 from ..db import get_dict_cursor
 
+# Caché ligera de la jornada actual para evitar consultas repetidas en el mismo día
 _jornada_hoy_cache = {"fecha": None, "id_jornada": None}
 
 
 def serializable(obj):
+    """Convierte tipos de base de datos (datetime, date, Decimal) a valores serializables en JSON."""
     if obj is None:
         return None
     if hasattr(obj, "isoformat"):
@@ -21,6 +23,7 @@ def serializable(obj):
 
 
 def serializar_dict(d):
+    """Serializa todas las claves de un diccionario proveniente de un cursor SQL."""
     if d is None:
         return None
     return {k: (serializable(v) if v is not None else None) for k, v in d.items()}
@@ -176,18 +179,32 @@ def _importar_modulo_prediccion():
 
 
 def obtener_datos_prediccion(conn, id_jornada: int):
-    """Lecturas (con hora) y aforos de la jornada, insumo para el modelo LSTM."""
+    """Lecturas (con hora y origen) y aforos de la jornada, insumo para el modelo LSTM."""
     cur = get_dict_cursor(conn)
-    cur.execute(
-        """
-        SELECT fecha_hora, ph, turbidez, temperatura
-        FROM medicion
-        WHERE id_jornada = %s
-        ORDER BY fecha_hora ASC
-        """,
-        (id_jornada,),
-    )
-    mediciones = [dict(r) for r in cur.fetchall()]
+    try:
+        cur.execute(
+            """
+            SELECT fecha_hora, ph, turbidez, temperatura,
+                   COALESCE(origen, 'sensor') AS origen
+            FROM medicion
+            WHERE id_jornada = %s
+            ORDER BY fecha_hora ASC
+            """,
+            (id_jornada,),
+        )
+        mediciones = [dict(r) for r in cur.fetchall()]
+    except Exception:
+        conn.rollback()
+        cur.execute(
+            """
+            SELECT fecha_hora, ph, turbidez, temperatura
+            FROM medicion
+            WHERE id_jornada = %s
+            ORDER BY fecha_hora ASC
+            """,
+            (id_jornada,),
+        )
+        mediciones = [{**dict(r), "origen": "sensor"} for r in cur.fetchall()]
 
     cur.execute(
         """

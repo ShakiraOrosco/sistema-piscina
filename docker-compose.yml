@@ -1,4 +1,20 @@
 services:
+  db:
+    image: postgres:17-alpine
+    container_name: piscina-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: LSTM_piscinaIOT
+      POSTGRES_DB: postgres
+      TZ: America/La_Paz
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - piscina-net
+
   backend:
     build:
       context: .
@@ -12,6 +28,9 @@ services:
     environment:
       - PYTHONUNBUFFERED=1
       - CORS_ORIGINS=*
+      - TZ=America/La_Paz
+    depends_on:
+      - db
     networks:
       - piscina-net
 
@@ -27,6 +46,10 @@ services:
       - backend
     networks:
       - piscina-net
+
+volumes:
+  postgres_data:
+    driver: local
 
 networks:
   piscina-net:

@@ -3,10 +3,12 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+# Cargar variables de entorno desde la raíz del proyecto (.env)
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
 
 class Settings:
+    """Configuración centralizada del servidor (Base de datos, JWT y correo SMTP)."""
     DB_HOST = os.getenv("SUPABASE_DB_HOST", "localhost")
     DB_PORT = os.getenv("SUPABASE_DB_PORT", "5432")
     DB_NAME = os.getenv("SUPABASE_DB_NAME", "postgres")
@@ -20,6 +22,15 @@ class Settings:
     SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
     SMTP_FROM = os.getenv("SMTP_FROM", SMTP_USER)
     SMTP_USE_TLS = os.getenv("SMTP_USE_TLS", "true").lower() == "true"
+    ALERT_EMAIL_TO = os.getenv("ALERT_EMAIL_TO", "")
+    ALERT_COOLDOWN_MINUTES = int(os.getenv("ALERT_COOLDOWN_MINUTES", "15"))
+
+    # Auto-registro horario de lecturas predichas cuando los sensores no reportan
+    AUTO_REGISTRO_PREDICHA_ENABLED = os.getenv("AUTO_REGISTRO_PREDICHA_ENABLED", "true").lower() in ("true", "1", "yes")
+    AUTO_REGISTRO_HORA_INICIO = int(os.getenv("AUTO_REGISTRO_HORA_INICIO", "8"))
+    AUTO_REGISTRO_HORA_FIN = int(os.getenv("AUTO_REGISTRO_HORA_FIN", "20"))
+    AUTO_REGISTRO_GRACIA_MINUTOS = int(os.getenv("AUTO_REGISTRO_GRACIA_MINUTOS", "5"))
+    AUTO_REGISTRO_INTERVALO_SEG = int(os.getenv("AUTO_REGISTRO_INTERVALO_SEG", "60"))
 
     @property
     def database_url(self) -> str:

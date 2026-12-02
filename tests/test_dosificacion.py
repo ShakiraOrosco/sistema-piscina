@@ -126,3 +126,69 @@ def test_aluminio_solo_en_dosificacion_final():
 
     # Limpiar estado
     dosificacion_manager.detener("Fin prueba aluminio")
+
+
+def test_notificacion_correo_sensor_desconectado(monkeypatch):
+    """Verifica que al detectar un sensor desconectado (sin_dato / sin_conexion) se envíe un correo al administrador."""
+    from backend.app.routers.monitoring import _construir_alertas_desde_datos
+    from backend.app.services import notificacion_service
+
+    notificacion_service.limpiar_cooldown_sensor()
+    correos_enviados = []
+
+    def mock_enviar_correo(**kwargs):
+        correos_enviados.append(kwargs)
+        return {"enviado": True, "destinatarios": ["shakiraog2005@gmail.com"]}
+
+    monkeypatch.setattr(notificacion_service, "enviar_correo_sensor_desconectado", mock_enviar_correo)
+
+    # 1. Simular detección de sensor de pH sin conexión en _construir_alertas_desde_datos
+    info_simulada = {
+        "estado_sensores": {
+            "minutos_sin_lecturas": 95,
+            "ph": {"estado": "sin_conexion", "ultima_valida": "2026-11-27T17:00:00"},
+            "turbidez": {"estado": "ok", "ultima_valida": "2026-11-27T17:00:00"},
+            "temperatura": {"estado": "ok", "ultima_valida": "2026-11-27T17:00:00"},
+        },
+        "valores_estimados": {
+            "ph": {"valor": 7.36},
+        },
+    }
+    mediciones_simuladas = [
+        {"fecha_hora": "2026-11-27T17:00:00", "ph": None, "turbidez": 2.95, "temperatura": 29.3}
+    ]
+
+    alertas = _construir_alertas_desde_datos(
+        mediciones=mediciones_simuladas,
+        info=info_simulada,
+        pred_dict=None,
+        aforo_actual=10,
+        aplicadas={},
+        ultimas_horas={},
+    )
+    assert any("Sensor de pH sin conexión" in a["msg"] for a in alertas)
+
+    # Esperar breve instante al hilo background
+    import time
+    for _ in range(20):
+        if correos_enviados:
+            break
+        time.sleep(0.05)
+
+    assert len(correos_enviados) == 1
+    assert "Sensor de pH" in correos_enviados[0]["sensor_nombre"]
+    assert "sin conexión" in correos_enviados[0]["motivo"]
+    assert correos_enviados[0]["valor_estimado"] == 7.36
+
+    # 2. Una segunda llamada inmediata no debe reenviar el correo (cooldown activo)
+    _construir_alertas_desde_datos(
+        mediciones=mediciones_simuladas,
+        info=info_simulada,
+        pred_dict=None,
+        aforo_actual=10,
+        aplicadas={},
+        ultimas_horas={},
+    )
+    time.sleep(0.1)
+    assert len(correos_enviados) == 1
+
