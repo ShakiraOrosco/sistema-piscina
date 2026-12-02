@@ -6,12 +6,12 @@
 **CARRERA DE INGENIERÍA DE SISTEMAS / INFORMÁTICA**  
 **PROYECTO DE GRADO**
 
-# SISTEMA DE MONITOREO Y DOSIFICACIÓN AUTOMÁTICA DE QUÍMICOS PARA PISCINAS MEDIANTE REDES NEURONALES BiLSTM E IoT
+# SISTEMA DE MONITOREO Y DOSIFICACIÓN AUTOMÁTICA DE QUÍMICOS PARA PISCINAS MEDIANTE REDES NEURONALES LSTM E IoT
 
 **Postulante:** Shakira Orosco Gutierrez  
 **Fecha de Entrega:** 02 de Diciembre de 2026  
 **Versión del Sistema:** 1.0.0 (Producción / Release)  
-**Ambiente:** Cliente-Servidor (FastAPI + React + Supabase Cloud + PyTorch BiLSTM + ESP32)
+**Ambiente:** Cliente-Servidor (FastAPI + React + Supabase Cloud + PyTorch LSTM + ESP32)
 
 ---
 
@@ -20,7 +20,7 @@
 Este manual proporciona instrucciones detalladas para la instalación, configuración y puesta en marcha del **Sistema de Monitoreo y Dosificación Automática de Químicos para Piscinas**.
 
 El software está construido bajo una **Arquitectura Cliente-Servidor** desacoplada:
-* **Servidor (Backend & IA):** Desarrollado en Python con el framework **FastAPI**, integra un motor de inferencia de redes neuronales recurrentes **BiLSTM (Bidirectional Long Short-Term Memory)** sobre **PyTorch**, algoritmos complementarios con **XGBoost/Scikit-Learn**, módulos de visión artificial con **YOLOv8** y conectividad IoT para actuadores y telemetría.
+* **Servidor (Backend & IA):** Desarrollado en Python con el framework **FastAPI**, integra un motor de inferencia de redes neuronales recurrentes **LSTM (Long Short-Term Memory)** sobre **PyTorch**, algoritmos complementarios con **XGBoost/Scikit-Learn**, módulos de visión artificial con **YOLOv8** y conectividad IoT para actuadores y telemetría.
 * **Cliente (Frontend):** Single Page Application (SPA) desarrollada en **React 19**, construida con **Vite**, estilizada con **TailwindCSS** y desplegada mediante un servidor proxy inverso **Nginx**.
 * **Base de Datos y Servicios en la Nube:** Alojada en la nube mediante **PostgreSQL en Supabase Cloud**, bajo el esquema relacional `piscina_lstm3`.
 
@@ -94,7 +94,7 @@ Abra una terminal de **PowerShell** o **CMD** como Administrador y sitúese en l
 cd C:\ruta\del\proyecto\sistema-piscina
 ```
 
-#### Paso 2: Configurar el Entorno del Backend (FastAPI + IA BiLSTM)
+#### Paso 2: Configurar el Entorno del Backend (FastAPI + IA LSTM)
 1. Ingrese a la carpeta `backend`:
    ```powershell
    cd backend
@@ -253,7 +253,7 @@ El software utiliza un esquema dedicado denominado `piscina_lstm3`.
 Las tablas principales son:
 * `usuario`: Credenciales de acceso, contraseñas hasheadas en `bcrypt`, roles (ADM, OPERADOR), estado 2FA.
 * `lectura_sensor`: Historial de lecturas de pH, turbidez, temperatura del agua y aforo de personas.
-* `prediccion_ia`: Almacenamiento de proyecciones a 24/48 horas generadas por la red BiLSTM.
+* `prediccion_ia`: Almacenamiento de proyecciones a 24/48 horas generadas por la red LSTM.
 * `dosificacion_quimica`: Registro de químicos sugeridos y aplicados (Cloro granulado, pH+, pH-).
 * `inventario_quimicos`: Control de stock, lotes, fechas de vencimiento y consumos.
 * `caja`: Ingresos, egresos, caja chica y arqueos de la administración de la piscina.
@@ -276,10 +276,10 @@ Una vez levantado el sistema, ingrese a la interfaz web con el usuario administr
 
 ---
 
-### 4.3 Módulo de Inteligencia Artificial (Red Neuronal BiLSTM)
+### 4.3 Módulo de Inteligencia Artificial (Red Neuronal LSTM)
 
 El sistema cuenta con un modelo previamente entrenado y validado ubicado en `backend/lstm/models/`:
-* `lstm_piscina_model.pth`: Pesos de la red neuronal bidireccional (PyTorch).
+* `lstm_piscina_model.pth`: Pesos de la red neuronal LSTM (PyTorch).
 * `xgboost_piscina_model.joblib`: Modelo de ensamble de árboles de decisión para comparación y ajuste.
 * `scaler_x.joblib` y `scaler_y.joblib`: Normalizadores estadísticos MinMax para variables de entrada y salida.
 
@@ -332,7 +332,7 @@ El dispositivo físico (estuche o etiqueta del pendrive/DVD) debe estar rotulado
 │ PROYECTO DE GRADO - ENTREGA DIGITAL FINAL                              │
 │                                                                        │
 │ PROYECTO: Sistema de Monitoreo y Dosificación Automática de Químicos  │
-│           para Piscinas mediante Redes Neuronales BiLSTM e IoT         │
+│           para Piscinas mediante Redes Neuronales LSTM e IoT         │
 │ ESTUDIANTE: Shakira Orosco Gutierrez                                   │
 │ CARRERA:    Ingeniería de Sistemas / Informática                       │
 │ FECHA:      02 de Diciembre de 2026                                    │
@@ -352,7 +352,7 @@ SISTEMA_PISCINA_IOT_LSTM/
 ├── 1_Codigo_Fuente/
 │   ├── Backend/
 │   │   ├── app/                      # Controladores, servicios, modelos y rutas REST
-│   │   ├── lstm/                     # Código de entrenamiento y arquitectura de la red BiLSTM
+│   │   ├── lstm/                     # Código de entrenamiento y arquitectura de la red LSTM
 │   │   ├── iot/                      # Scripts de comunicación con hardware ESP32 y simulador
 │   │   ├── Dockerfile                # Configuración de contenedor Python 3.11
 │   │   └── requirements.txt          # Dependencias y librerías del backend

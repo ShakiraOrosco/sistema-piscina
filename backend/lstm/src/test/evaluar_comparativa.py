@@ -42,7 +42,7 @@ def calcular_metricas(y_true, y_pred):
     return rmse, mae, r2
 
 def evaluar_y_comparar():
-    """Evalúa y compara el rendimiento y generalización (Train vs Test) entre BiLSTM y XGBoost."""
+    """Evalúa y compara el rendimiento y generalización (Train vs Test) entre LSTM y XGBoost."""
     print("=== INICIANDO EVALUACIÓN Y COMPARATIVA DE MODELOS ===")
     df = cargar_datos_csv()
     X_seq, X_tab, y = construir_features_y_targets(df)

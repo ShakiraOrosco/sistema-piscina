@@ -251,7 +251,7 @@
     <div class="subtitle">FACULTAD DE CIENCIAS Y TECNOLOGÍA — CARRERA DE INGENIERÍA DE SISTEMAS</div>
 
     <div class="project-title">
-      “SISTEMA DE MONITOREO Y DOSIFICACIÓN AUTOMÁTICA DE QUÍMICOS PARA PISCINAS MEDIANTE REDES NEURONALES BiLSTM E INTERNET DE LAS COSAS”
+      “SISTEMA DE MONITOREO Y DOSIFICACIÓN AUTOMÁTICA DE QUÍMICOS PARA PISCINAS MEDIANTE REDES NEURONALES LSTM E INTERNET DE LAS COSAS”
     </div>
 
     <div class="doc-type">MANUAL DE INSTALACIÓN, CONFIGURACIÓN Y ENTREGA DIGITAL</div>
@@ -288,7 +288,7 @@
     <strong>Arquitectura Cliente-Servidor desacoplada</strong>:
   </p>
   <ul>
-    <li><strong>Servidor (Backend & IA):</strong> Desarrollado en Python con <strong>FastAPI</strong>, implementa una red neuronal recurrente bidireccional <strong>BiLSTM (PyTorch)</strong> para predicción a 24/48 horas de pH, turbidez y temperatura, con modelos complementarios en <strong>XGBoost</strong> y servicios de telemetría IoT.</li>
+    <li><strong>Servidor (Backend & IA):</strong> Desarrollado en Python con <strong>FastAPI</strong>, implementa una red neuronal recurrente <strong>LSTM (PyTorch)</strong> para predicción a 24/48 horas de pH, turbidez y temperatura, con modelos complementarios en <strong>XGBoost</strong> y servicios de telemetría IoT.</li>
     <li><strong>Cliente (Frontend SPA):</strong> Single Page Application construida con <strong>React 19</strong>, <strong>Vite</strong> y <strong>TailwindCSS</strong>, con visualización de telemetría en tiempo real y gráficos dinámicos interactivos.</li>
     <li><strong>Base de Datos Cloud:</strong> Alojada en <strong>PostgreSQL en Supabase Cloud</strong> bajo el esquema relacional <code>piscina_lstm3</code>.</li>
     <li><strong>Módulo de Hardware IoT:</strong> Integración de microcontroladores <strong>ESP32</strong>, sensores sumergibles, actuadores peristálticos y simulador de laboratorio.</li>
@@ -475,7 +475,7 @@ ESTUDIANTE:            Shakira Orosco Gutierrez
 CARRERA:               Ingeniería de Sistemas
 PROYECTO:              Sistema de Monitoreo y Dosificación Automática de
                        Químicos para Piscinas mediante Redes Neuronales
-                       BiLSTM e IoT
+                       LSTM e IoT
 FECHA LÍMITE:          02 de Diciembre de 2026 - 18:30
 ========================================================================</pre>
 
@@ -483,7 +483,7 @@ FECHA LÍMITE:          02 de Diciembre de 2026 - 18:30
   <div class="folder-tree">
 SISTEMA_PISCINA_IOT_LSTM/
 ├── 1_Codigo_Fuente/
-│   ├── Backend/                 (Código FastAPI, PyTorch BiLSTM y endpoints)
+│   ├── Backend/                 (Código FastAPI, PyTorch LSTM y endpoints)
 │   ├── Frontend/                (Código React 19, componentes y Vite)
 │   ├── IoT_Firmware/            (Firmware para microcontroladores ESP32)
 │   ├── docker-compose.yml       (Despliegue unificado con contenedores)

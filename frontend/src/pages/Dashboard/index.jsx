@@ -63,7 +63,7 @@ export default function Dashboard() {
     return () => window.clearInterval(intervalId)
   }, [])
 
-  // Dispara manualmente el recálculo de la predicción BiLSTM con los datos actuales
+  // Dispara manualmente el recálculo de la predicción LSTM con los datos actuales
   const predecirAhora = async () => {
     try {
       await monitoringApi.post('/api/predecir')
@@ -711,11 +711,14 @@ export default function Dashboard() {
                     <th className="py-3 pr-4 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">HORA</th>
                     <th className="py-3 px-4 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">pH</th>
                     <th className="py-3 px-4 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">TURBIDEZ (NTU)</th>
-                    <th className="py-3 pl-4 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">TEMPERATURA (°C)</th>
+                    <th className="py-3 px-4 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">TEMPERATURA (°C)</th>
+                    <th className="py-3 pl-4 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide text-right">ORIGEN</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {paginatedList.map((reading, index) => (
+                  {paginatedList.map((reading, index) => {
+                    const esPredicha = reading.origen === 'predicha'
+                    return (
                     <tr key={index} className="border-b border-slate-100 dark:border-[#313D4A] last:border-0 hover:bg-slate-50 dark:hover:bg-[#313D4A] transition-colors">
                       <td className="py-3 pr-4 text-sm font-medium text-slate-700 dark:text-slate-300">
                         {formatTime(reading.fecha_hora)}
@@ -726,14 +729,29 @@ export default function Dashboard() {
                       <td className="py-3 px-4 text-sm font-medium text-slate-800 dark:text-slate-200">
                         {formatValue(reading.turbidez)} NTU
                       </td>
-                      <td className="py-3 pl-4 text-sm font-bold text-slate-800 dark:text-slate-200">
+                      <td className="py-3 px-4 text-sm font-bold text-slate-800 dark:text-slate-200">
                         {formatValue(reading.temperatura)} °C
                       </td>
+                      <td className="py-3 pl-4 text-right">
+                        {esPredicha ? (
+                          <span
+                            title="Registrada automáticamente por predicción al no recibirse lectura de sensores en esta hora"
+                            className="inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-900/20 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60"
+                          >
+                            Predicha
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-900/20 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/50">
+                            Sensor
+                          </span>
+                        )}
+                      </td>
                     </tr>
-                  ))}
+                    )
+                  })}
                   {paginatedList.length === 0 && (
                     <tr>
-                      <td colSpan="4" className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+                      <td colSpan="5" className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">
                         No hay lecturas de sensores registradas en la jornada de hoy.
                       </td>
                     </tr>

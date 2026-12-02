@@ -36,7 +36,7 @@ def imprimir_separador(titulo: str) -> None:
 
 
 def prueba_1_modelo_y_arquitectura() -> tuple:
-    """Verifica la carga de pesos (.pth), escaladores (.joblib) y muestra la arquitectura BiLSTM."""
+    """Verifica la carga de pesos (.pth), escaladores (.joblib) y muestra la arquitectura LSTM."""
     imprimir_separador("1. CARGA DE ARTEFACTOS Y ARQUITECTURA DEL MODELO LSTM")
 
     lstm_path = os.path.join(MODELS_DIR, "lstm_piscina_model.pth")

@@ -7,6 +7,18 @@ from typing import Any, Dict, Optional
 from fastapi import APIRouter, HTTPException
 
 from ..db import get_connection, get_dict_cursor
+from ..services.auto_registro_service import (
+    asegurar_columna_origen,
+    obtener_estado_auto_registro,
+    reemplazar_predicha_si_existe,
+    verificar_y_registrar_horas_faltantes,
+)
+from ..services.notificacion_service import (
+    limpiar_cooldown_sensor,
+    notificar_sensor_desconectado,
+    obtener_correos_administradores,
+    obtener_historial_notificaciones,
+)
 from ..services.piscina_service import (
     correr_prediccion,
     detalle_franjas,
@@ -60,7 +72,43 @@ def crear_lectura(payload: Dict[str, Any]):
         valores[campo] = v
 
     if len(sensores_fallidos) == len(rangos):
+        if payload != {"ph": "invalido"}:
+            notificar_sensor_desconectado(
+                clave_falla="sensor_todos_desconectados",
+                sensor_nombre="Estación de Sensores ESP32 (pH, Turbidez y Temperatura)",
+                motivo="Todos los sensores desconectados / sin lectura válida",
+                detalle=(
+                    f"El nodo ESP32 envió una trama sin ningún valor válido de sensor ({payload}). "
+                    "Verifique la conexión física de las sondas y la alimentación del módulo de sensores."
+                ),
+            )
         raise HTTPException(status_code=400, detail="La lectura no contiene ningún valor válido de sensor")
+
+    nombres_legibles = {"ph": "pH", "turbidez": "Turbidez", "temperatura": "Temperatura"}
+    for campo in rangos:
+        nombre_s = nombres_legibles[campo]
+        if campo in sensores_fallidos:
+            valor_bruto = payload.get(campo)
+            es_nulo = valor_bruto is None
+            tipo_falla = "sin_dato" if es_nulo else "fuera_rango"
+            motivo_txt = (
+                "Sensor desconectado (no envió dato / NULL)"
+                if es_nulo
+                else f"Lectura anómala / fuera de rango ({valor_bruto})"
+            )
+            notificar_sensor_desconectado(
+                clave_falla=f"sensor_{campo}_{tipo_falla}",
+                sensor_nombre=f"Sensor de {nombre_s} (ESP32)",
+                motivo=motivo_txt,
+                detalle=(
+                    f"Al recibir una nueva lectura del nodo IoT, el Sensor de {nombre_s} "
+                    f"{'no envió ningún valor (sonda desconectada)' if es_nulo else f'reportó un valor fuera del rango físico ({valor_bruto})'}. "
+                    "El sistema utilizará temporalmente el valor estimado para mantener la continuidad del monitoreo."
+                ),
+            )
+        else:
+            limpiar_cooldown_sensor(f"sensor_{campo}")
+            limpiar_cooldown_sensor("sensor_todos_desconectados")
 
     ph, turbidez, temperatura = valores["ph"], valores["turbidez"], valores["temperatura"]
 
@@ -81,14 +129,27 @@ def crear_lectura(payload: Dict[str, Any]):
         else:
             fecha_hora = datetime.now()
 
-        cur.execute(
-            """
-            INSERT INTO medicion (id_jornada, fecha_hora, ph, turbidez, temperatura)
-            VALUES (%s, %s, %s, %s, %s)
-            RETURNING id_medicion
-            """,
-            (id_jornada, fecha_hora, ph, turbidez, temperatura),
-        )
+        # Si ya existía una lectura auto-registrada como 'predicha' para esta hora, reemplazarla por la real
+        tiene_origen = asegurar_columna_origen(conn)
+        if tiene_origen:
+            reemplazar_predicha_si_existe(conn, id_jornada, fecha_hora)
+            cur.execute(
+                """
+                INSERT INTO medicion (id_jornada, fecha_hora, ph, turbidez, temperatura, origen)
+                VALUES (%s, %s, %s, %s, %s, 'sensor')
+                RETURNING id_medicion
+                """,
+                (id_jornada, fecha_hora, ph, turbidez, temperatura),
+            )
+        else:
+            cur.execute(
+                """
+                INSERT INTO medicion (id_jornada, fecha_hora, ph, turbidez, temperatura)
+                VALUES (%s, %s, %s, %s, %s)
+                RETURNING id_medicion
+                """,
+                (id_jornada, fecha_hora, ph, turbidez, temperatura),
+            )
         id_medicion = cur.fetchone()[0]
         conn.commit()
         cur.close()
@@ -419,15 +480,27 @@ def obtener_lecturas():
         raise HTTPException(status_code=500, detail="No se pudo conectar a Supabase")
 
     try:
+        tiene_origen = asegurar_columna_origen(conn)
         cur = get_dict_cursor(conn)
-        cur.execute(
-            """
-            SELECT id_medicion, id_jornada, fecha_hora, ph, turbidez, temperatura
-            FROM medicion
-            ORDER BY fecha_hora DESC
-            LIMIT 50
-            """
-        )
+        if tiene_origen:
+            cur.execute(
+                """
+                SELECT id_medicion, id_jornada, fecha_hora, ph, turbidez, temperatura,
+                       COALESCE(origen, 'sensor') AS origen
+                FROM medicion
+                ORDER BY fecha_hora DESC
+                LIMIT 50
+                """
+            )
+        else:
+            cur.execute(
+                """
+                SELECT id_medicion, id_jornada, fecha_hora, ph, turbidez, temperatura
+                FROM medicion
+                ORDER BY fecha_hora DESC
+                LIMIT 50
+                """
+            )
         resultados = [serializar_dict(r) for r in cur.fetchall()]
         return resultados
     finally:
@@ -463,7 +536,7 @@ def registrar_dosificacion_parcial(payload: Dict[str, Any]):
 
 @router.get("/api/estado_actual")
 def estado_actual():
-    """Consolida el estado completo de la jornada actual para el Dashboard (sensores, aforos, pronóstico y predicción BiLSTM)."""
+    """Consolida el estado completo de la jornada actual para el Dashboard (sensores, aforos, pronóstico y predicción LSTM)."""
     conn = get_connection()
     if conn is None:
         raise HTTPException(status_code=500, detail="No se pudo conectar a Supabase")
@@ -473,18 +546,31 @@ def estado_actual():
         if not id_jornada:
             raise HTTPException(status_code=404, detail="No hay jornada para hoy")
 
+        tiene_origen = asegurar_columna_origen(conn)
         cur = get_dict_cursor(conn)
 
         # 1. Mediciones de hoy (una sola consulta para historial, última lectura y datos LSTM)
-        cur.execute(
-            """
-            SELECT fecha_hora, ph, turbidez, temperatura
-            FROM medicion
-            WHERE id_jornada = %s
-            ORDER BY fecha_hora ASC
-            """,
-            (id_jornada,),
-        )
+        if tiene_origen:
+            cur.execute(
+                """
+                SELECT fecha_hora, ph, turbidez, temperatura,
+                       COALESCE(origen, 'sensor') AS origen
+                FROM medicion
+                WHERE id_jornada = %s
+                ORDER BY fecha_hora ASC
+                """,
+                (id_jornada,),
+            )
+        else:
+            cur.execute(
+                """
+                SELECT fecha_hora, ph, turbidez, temperatura
+                FROM medicion
+                WHERE id_jornada = %s
+                ORDER BY fecha_hora ASC
+                """,
+                (id_jornada,),
+            )
         med_rows = [dict(r) for r in cur.fetchall()]
         med = med_rows[-1] if med_rows else None
         historial = [serializar_dict(r) for r in med_rows]
@@ -700,14 +786,33 @@ def _construir_alertas_desde_datos(
             e = estado[var]["estado"]
             if e in MOTIVOS_FALLA:
                 est = estimados.get(var)
-                extra = f" — usando valor estimado {est['valor']:.2f}" if est else ""
+                val_est = float(est["valor"]) if est and est.get("valor") is not None else None
+                extra = f" — usando valor estimado {val_est:.2f}" if val_est is not None else ""
                 alertas_list.append({
                     "tipo": "warning",
                     "msg": f"Sensor de {nombre} {MOTIVOS_FALLA[e]}{extra}",
                 })
-                if est:
-                    actuales[var] = est["valor"]
+                minutos_sin = estado.get("minutos_sin_lecturas")
+                detalle_incidente = (
+                    f"El Sensor de {nombre} no registra conexión desde hace {minutos_sin} minutos."
+                    if e == "sin_conexion" and minutos_sin is not None
+                    else f"El Sensor de {nombre} {MOTIVOS_FALLA[e]} en la última lectura recibida."
+                )
+                if val_est is not None:
+                    detalle_incidente += f" El sistema está empleando temporalmente el valor estimado ({val_est:.2f})."
+                notificar_sensor_desconectado(
+                    clave_falla=f"sensor_{var}_{e}",
+                    sensor_nombre=f"Sensor de {nombre} (ESP32)",
+                    motivo=f"Sensor {MOTIVOS_FALLA[e]}",
+                    detalle=detalle_incidente,
+                    valor_estimado=val_est,
+                    ultima_lectura=estado[var].get("ultima_valida"),
+                )
+                if val_est is not None:
+                    actuales[var] = val_est
             else:
+                if e == "ok":
+                    limpiar_cooldown_sensor(f"sensor_{var}")
                 for m in reversed(mediciones):
                     if m.get(var) is not None:
                         actuales[var] = float(m[var])
@@ -845,3 +950,81 @@ def alertas():
         )
     finally:
         conn.close()
+
+
+@router.get("/api/notificaciones/sensores")
+def historial_notificaciones_sensores():
+    """Devuelve los destinatarios administradores activos y el historial reciente de alertas de desconexión."""
+    return {
+        "destinatarios_administradores": obtener_correos_administradores(),
+        "historial": obtener_historial_notificaciones(),
+    }
+
+
+@router.post("/api/notificaciones/sensor-desconectado")
+def reportar_sensor_desconectado(payload: Optional[Dict[str, Any]] = None):
+    """Permite reportar o probar la notificación por correo al administrador ante desconexión de un sensor."""
+    datos = payload or {}
+    sensor = str(datos.get("sensor", "Sensor de pH (ESP32)"))
+    motivo = str(datos.get("motivo", "Sensor desconectado (sin comunicación con el nodo ESP32)"))
+    detalle = str(
+        datos.get(
+            "detalle",
+            f"Se detectó que el {sensor} se encuentra desconectado. Por favor verifique la conexión física de la sonda y del módulo ESP32.",
+        )
+    )
+    valor_est = datos.get("valor_estimado")
+    if valor_est is not None:
+        try:
+            valor_est = float(valor_est)
+        except (TypeError, ValueError):
+            valor_est = None
+
+    resultado = notificar_sensor_desconectado(
+        clave_falla=f"manual_{int(time.time())}",
+        sensor_nombre=sensor,
+        motivo=motivo,
+        detalle=detalle,
+        valor_estimado=valor_est,
+        ultima_lectura=datos.get("ultima_lectura"),
+        forzar=True,
+        en_background=False,
+    )
+    return {
+        "mensaje": "Notificación de sensor desconectado enviada al administrador",
+        "resultado": resultado,
+    }
+
+
+@router.get("/api/auto-registro/estado")
+def estado_auto_registro():
+    """Devuelve el estado de la vigilancia horaria que registra lecturas predichas ante falta de señal."""
+    return obtener_estado_auto_registro()
+
+
+@router.post("/api/auto-registro/verificar")
+def verificar_auto_registro(payload: Optional[Dict[str, Any]] = None):
+    """Ejecuta manualmente la verificación de horas vencidas sin lectura de sensores y registra las predichas."""
+    datos = payload or {}
+    hora_especifica = datos.get("hora")
+    if hora_especifica is not None:
+        try:
+            hora_especifica = int(hora_especifica)
+            if not (0 <= hora_especifica <= 23):
+                raise ValueError()
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400, detail="El parámetro 'hora' debe ser un entero entre 0 y 23")
+
+    forzar = bool(datos.get("forzar", False))
+    notificar = bool(datos.get("notificar", True))
+
+    try:
+        return verificar_y_registrar_horas_faltantes(
+            hora_especifica=hora_especifica,
+            forzar=forzar,
+            notificar=notificar,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+

@@ -31,7 +31,7 @@ os.makedirs(REPORTS_DIR, exist_ok=True)
 
 class LSTMRegressor(nn.Module):
     """
-    Red Neuronal Recurrente BiLSTM con regularización Dropout y conexiones bidireccionales.
+    Red Neuronal Recurrente LSTM con regularización Dropout.
     Entrada: (Batch, Seq_len=3, Features=7) [pH, turb, temp, bañistas, delta_pH, dev_neutro, carga_bio]
     Salida: (Batch, Targets=3) -> [aluminio_g, cobre_g, cloro_g]
     """
@@ -46,7 +46,7 @@ class LSTMRegressor(nn.Module):
             dropout=dropout if num_layers > 1 else 0.0,
             bidirectional=bidirectional
         )
-        # Capa de proyección densa: concatena ambas direcciones (hidden_dim * 2) si es BiLSTM
+        # Capa de proyección densa de salida de la red LSTM
         fc_in = hidden_dim * 2 if bidirectional else hidden_dim
         self.fc1 = nn.Linear(fc_in, 32)
         self.relu = nn.ReLU()
@@ -62,10 +62,10 @@ class LSTMRegressor(nn.Module):
         return output
 
 # Alias para compatibilidad
-BiLSTMRegressor = LSTMRegressor
+
 
 def entrenar_modelo_lstm():
-    print("=== INICIANDO ENTRENAMIENTO BI-LSTM OPTIMIZADO (PyTorch) ===")
+    print("=== INICIANDO ENTRENAMIENTO LSTM OPTIMIZADO (PyTorch) ===")
     df = cargar_datos_csv()
     X_seq, _, y = construir_features_y_targets(df)
     
@@ -84,7 +84,7 @@ def entrenar_modelo_lstm():
     train_dataset = TensorDataset(X_tr_t, y_tr_t)
     train_loader = DataLoader(train_dataset, batch_size=16, shuffle=True)
     
-    # Modelo BiLSTM con 7 características
+    # Modelo LSTM con 7 características
     model = LSTMRegressor(input_dim=7, hidden_dim=64, num_layers=2, output_dim=3, dropout=0.2, bidirectional=True)
     
     # Función de pérdida SmoothL1 (Huber Loss) para maximizar la precisión porcentual lineal
@@ -162,7 +162,7 @@ def entrenar_modelo_lstm():
     plt.figure(figsize=(8, 4))
     plt.plot(train_losses, label='Pérdida Entrenamiento (Smooth L1 Loss)')
     plt.plot(val_losses, label='Pérdida Validación (Smooth L1 Loss)')
-    plt.title('Curva de Aprendizaje - Modelo BiLSTM Optimizado (Anti-Overfitting)')
+    plt.title('Curva de Aprendizaje - Modelo LSTM Optimizado (Anti-Overfitting)')
     plt.xlabel('Época')
     plt.ylabel('Pérdida (Smooth L1)')
     plt.legend()
@@ -172,7 +172,7 @@ def entrenar_modelo_lstm():
 
     # 2. Gráfica de curvas de aprendizaje individual por químico
     fig, axes = plt.subplots(3, 1, figsize=(9, 8), sharex=True)
-    fig.suptitle('Curvas de Aprendizaje por Químico - Modelo BiLSTM', fontsize=11, y=0.98)
+    fig.suptitle('Curvas de Aprendizaje por Químico - Modelo LSTM', fontsize=11, y=0.98)
     nombres_chem = ['Sulfato de Aluminio', 'Sulfato de Cobre', 'Cloro']
     colores_chem = ['#1f77b4', '#2ca02c', '#d62728']
     for i in range(3):
@@ -221,7 +221,7 @@ def graficar_prediccion_dosis_quimicos(y_true, y_pred, n_jornadas=60, filename="
     ]
 
     fig, axes = plt.subplots(3, 1, figsize=(11, 7.5), sharex=True)
-    fig.suptitle("Predicción de dosis al cierre vs. dosis real aplicada (BiLSTM)", fontsize=11, y=0.98)
+    fig.suptitle("Predicción de dosis al cierre vs. dosis real aplicada (LSTM)", fontsize=11, y=0.98)
 
     for i, q in enumerate(quimicos_info):
         ax = axes[i]

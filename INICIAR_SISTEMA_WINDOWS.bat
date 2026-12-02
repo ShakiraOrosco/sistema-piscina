@@ -1,5 +1,5 @@
 @echo off
-TITLE Iniciando Sistema de Monitoreo de Piscina IoT + BiLSTM
+TITLE Iniciando Sistema de Monitoreo de Piscina IoT + LSTM
 echo =========================================================================
 echo   SISTEMA DE MONITOREO Y DOSIFICACION AUTOMATICA DE QUIMICOS PARA PISCINAS
 echo   Proyecto de Grado - Entrega Digital

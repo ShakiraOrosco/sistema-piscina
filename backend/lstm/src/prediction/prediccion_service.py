@@ -31,7 +31,7 @@ _scaler_y_cache = None
 
 
 def _cargar_artefactos():
-    """Carga y mantiene en caché el modelo BiLSTM (.pth) y los escaladores MinMaxScaler (.joblib)."""
+    """Carga y mantiene en caché el modelo LSTM (.pth) y los escaladores MinMaxScaler (.joblib)."""
     global _modelo_cache, _scaler_x_cache, _scaler_y_cache
     if _modelo_cache is None:
         # Imports diferidos: así `seleccionar_franjas` se puede usar/probar sin torch.
@@ -184,15 +184,18 @@ def seleccionar_franjas(
 
         for var in VARIABLES_SENSOR:
             valor, origen = None, None
+            fuente_elegida = None
             if elegido is not None:
                 valor = valor_valido(var, elegido.get(var))
+                fuente_elegida = elegido
                 if valor is None:
                     # El sensor falló en esa lectura: ¿hay otra válida en la ventana?
                     otra, _ = _mas_cercana(con_hora, objetivo, ventana, variable=var)
                     if otra is not None:
                         valor = valor_valido(var, otra.get(var))
+                        fuente_elegida = otra
             if valor is not None:
-                origen = "real"
+                origen = "estimada" if (fuente_elegida is not None and (fuente_elegida.get("origen") or "sensor") == "predicha") else "real"
             else:
                 est = estimar_valor(mediciones, var, ref, perfiles.get(var))
                 if est is not None:
@@ -305,7 +308,7 @@ def predecir_cierre_dia(
 
 
 def guardar_prediccion_db(id_jornada: int, resultado: Dict[str, Any], conn=None):
-    """Persiste el resultado de la predicción BiLSTM en la tabla `prediccion` asociada a la jornada actual."""
+    """Persiste el resultado de la predicción LSTM en la tabla `prediccion` asociada a la jornada actual."""
     if conn is None:
         return
 

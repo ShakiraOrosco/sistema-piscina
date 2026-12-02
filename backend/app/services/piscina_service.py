@@ -179,18 +179,32 @@ def _importar_modulo_prediccion():
 
 
 def obtener_datos_prediccion(conn, id_jornada: int):
-    """Lecturas (con hora) y aforos de la jornada, insumo para el modelo LSTM."""
+    """Lecturas (con hora y origen) y aforos de la jornada, insumo para el modelo LSTM."""
     cur = get_dict_cursor(conn)
-    cur.execute(
-        """
-        SELECT fecha_hora, ph, turbidez, temperatura
-        FROM medicion
-        WHERE id_jornada = %s
-        ORDER BY fecha_hora ASC
-        """,
-        (id_jornada,),
-    )
-    mediciones = [dict(r) for r in cur.fetchall()]
+    try:
+        cur.execute(
+            """
+            SELECT fecha_hora, ph, turbidez, temperatura,
+                   COALESCE(origen, 'sensor') AS origen
+            FROM medicion
+            WHERE id_jornada = %s
+            ORDER BY fecha_hora ASC
+            """,
+            (id_jornada,),
+        )
+        mediciones = [dict(r) for r in cur.fetchall()]
+    except Exception:
+        conn.rollback()
+        cur.execute(
+            """
+            SELECT fecha_hora, ph, turbidez, temperatura
+            FROM medicion
+            WHERE id_jornada = %s
+            ORDER BY fecha_hora ASC
+            """,
+            (id_jornada,),
+        )
+        mediciones = [{**dict(r), "origen": "sensor"} for r in cur.fetchall()]
 
     cur.execute(
         """
