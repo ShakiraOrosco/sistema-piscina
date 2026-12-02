@@ -437,14 +437,19 @@ def create_manual_docx(output_paths):
         ("   3.2", "Instalación Nativa en Windows (Incluye Lanzador de Un Clic y PATH)"),
         ("   3.3", "Instalación Nativa en Linux (Ubuntu/Debian y Fedora/RedHat)"),
         ("   3.4", "Instalación y Operación en Dispositivos Móviles (Android / iOS)"),
-        ("4.", "Configuración Adicional: Base de Datos (Nube y Local), Red, API y Servicios"),
-        ("   4.1", "Conexión a Base de Datos en la Nube (Supabase Cloud)"),
-        ("   4.2", "Instalación y Restauración de Base de Datos Local (PostgreSQL + backup_piscina.sql)"),
-        ("   4.3", "Archivo Completo de Variables de Entorno (.env) y Auto-Registro Horario"),
-        ("   4.4", "Configuración de Red, API, Puertos, Firewall y Hardware IoT (ESP32)"),
-        ("   4.5", "Verificación de la Instalación, Credenciales Iniciales y Simulador IoT"),
-        ("5.", "Solución de Problemas Comunes (Troubleshooting)"),
-        ("6.", "Guía para la Entrega en Digital del Proyecto de Grado (USB / DVD)"),
+        ("4.", "Base de Datos (Estructura, Respaldos, Nube Supabase y PostgreSQL Local)"),
+        ("   4.1", "Motor, Esquema (piscina_lstm3) y Diccionario de Tablas"),
+        ("   4.2", "Archivos de Respaldo y Scripts SQL (Carpeta Backups BD)"),
+        ("   4.3", "Conexión a la Base de Datos en la Nube (Supabase Cloud)"),
+        ("   4.4", "Exportación de Respaldo desde Supabase (pg_dump)"),
+        ("   4.5", "Creación y Restauración en Base de Datos Local (Docker y PostgreSQL Nativo)"),
+        ("   4.6", "Cambio entre Base de Datos Cloud y Local + Verificación de Tablas"),
+        ("5.", "Configuración Adicional: Variables de Entorno, Red, API y Servicios"),
+        ("   5.1", "Archivo Completo de Variables de Entorno (.env) y Auto-Registro Horario"),
+        ("   5.2", "Configuración de Red, API, Puertos, Firewall y Hardware IoT (ESP32)"),
+        ("   5.3", "Verificación de la Instalación, Credenciales Iniciales y Simulador IoT"),
+        ("6.", "Solución de Problemas Comunes (Troubleshooting)"),
+        ("7.", "Guía para la Entrega en Digital del Proyecto de Grado (USB / DVD)"),
     ]
     for num, titulo in indice:
         p = doc.add_paragraph()
@@ -616,7 +621,7 @@ def create_manual_docx(output_paths):
     )
 
     add_heading_3(doc, "Paso 2: Configurar variables de entorno (.env)")
-    add_body(doc, "En la raíz del proyecto, cree el archivo .env a partir de la plantilla y complete los parámetros de Supabase o PostgreSQL local (ver Sección 4.3):")
+    add_body(doc, "En la raíz del proyecto, cree el archivo .env a partir de la plantilla y complete los parámetros de Supabase o PostgreSQL local (ver Sección 5.1):")
     add_code_block(doc, "cd C:\\sistema-piscina\ncopy .env.example .env")
 
     add_heading_3(doc, "Paso 3: Instalar e iniciar el Backend (FastAPI + Modelo LSTM)")
@@ -695,67 +700,188 @@ def create_manual_docx(output_paths):
     add_numbered(doc, "Para instalarlo como acceso directo de aplicación en la pantalla de inicio: en Android (Chrome) toque Menú (⋮) → 'Agregar a la pantalla principal'; en iOS (Safari) toque Compartir → 'Agregar a inicio'.")
 
     # =========================================================================
-    # SECCIÓN 4: CONFIGURACIÓN ADICIONAL (BD CLOUD/LOCAL, RED, API, IOT)
+    # SECCIÓN 4: BASE DE DATOS (ESTRUCTURA, RESPALDOS, NUBE Y LOCAL)
     # =========================================================================
-    add_heading_1(doc, "4. Configuración Adicional: Base de Datos, Servicios en la Nube y Red")
-
-    # 4.1 Supabase Cloud
-    add_heading_2(doc, "4.1 Conexión a la Base de Datos en la Nube (Supabase Cloud)")
+    doc.add_page_break()
+    add_heading_1(doc, "4. Base de Datos (Estructura, Respaldos, Nube y Local)")
     add_body(
         doc,
-        "El entorno de producción utiliza una instancia gestionada de PostgreSQL en Supabase Cloud (región AWS us-east-2) "
-        "con el esquema dedicado piscina_lstm3. El módulo backend/app/db.py administra un pool de conexiones con "
-        "respaldo automático entre el puerto directo (5432) y el Session/Transaction Pooler (6543)."
+        "El sistema persiste toda la información operativa, histórica, de inventario, dosificación, predicciones LSTM "
+        "y auditoría en una base de datos relacional PostgreSQL (versión 15/17) bajo el esquema dedicado piscina_lstm3. "
+        "La arquitectura permite operar indistintamente contra la instancia en la nube (Supabase Cloud) o contra una "
+        "instancia local de PostgreSQL restaurada desde los archivos de respaldo incluidos en la entrega."
     )
-    add_numbered(doc, "Inicie sesión en https://supabase.com y abra el proyecto asignado de la piscina.")
-    add_numbered(doc, "Diríjase a Project Settings → Database → Connection string (Pooler) para obtener el Host, Puerto, Usuario y Base de datos.")
-    add_numbered(doc, "Coloque dichos valores en las variables SUPABASE_DB_* del archivo .env en la raíz del proyecto (ver Sección 4.3).")
-    add_numbered(doc, "Asegúrese de que el equipo tenga salida a Internet hacia aws-0-us-east-2.pooler.supabase.com en el puerto TCP 5432 (o 6543 si la red institucional bloquea el 5432).")
-    add_numbered(doc, "Verifique la conectividad a Supabase ejecutando:")
+
+    # 4.1 Esquema y Tablas
+    add_heading_2(doc, "4.1 Motor, Esquema (piscina_lstm3) y Diccionario de Tablas")
+    add_body(
+        doc,
+        "Todas las tablas y vistas residen dentro del esquema piscina_lstm3 (configurado automáticamente en la conexión "
+        "mediante search_path=piscina_lstm3,public en backend/app/db.py). La base de datos comprende 19 tablas base "
+        "y 1 vista agrupadas en cuatro módulos funcionales:"
+    )
+    add_styled_table(
+        doc,
+        ["Módulo", "Tablas / Vistas en piscina_lstm3", "Descripción Funcional"],
+        [
+            (
+                "Monitoreo y Aforo",
+                "jornada, medicion, aforo_camara, aforo_manual, resumen_diario, vista lecturas",
+                "Registra cada jornada diaria, lecturas horarias de pH, turbidez y temperatura (con columna origen: 'sensor' o 'predicha'), conteo de bañistas por cámara YOLOv8, ventas/ingresos de taquilla y promedios diarios consolidados."
+            ),
+            (
+                "Predicción IA y Dosificación",
+                "prediccion, dosificacion, dosificacion_parcial, estado_dosificacion, metodo_dosificacion, senal_dosificacion, tipo_senal",
+                "Almacena las dosis diarias predichas por el modelo LSTM (cloro, sulfato de aluminio y cobre), micro-dosis parciales aplicadas durante el día, dosificaciones finales al cierre, métodos (AUT/MAN), estados y señales hacia el ESP32."
+            ),
+            (
+                "Inventario de Químicos",
+                "quimico, movimiento_inventario, tipo_movimiento_inventario, origen_movimiento",
+                "Controla el catálogo de insumos químicos, stock actual, umbrales mínimos de reposición y kardex completo de entradas (compras) y salidas (dosificaciones automáticas o manuales)."
+            ),
+            (
+                "Seguridad y Auditoría",
+                "usuario, rol_usuario, log_auditoria",
+                "Gestiona cuentas de usuario con contraseñas cifradas, roles de acceso (ADM, OPE, CAJ), estado 2FA y bitácora de auditoría de inicios de sesión, acciones críticas y alertas con dirección IP."
+            ),
+        ],
+        [1.35, 2.15, 3.0],
+    )
+
+    # 4.2 Archivos de Respaldo
+    add_heading_2(doc, "4.2 Archivos de Respaldo y Scripts SQL (Carpeta 2_Backups_BD)")
+    add_body(
+        doc,
+        "En el repositorio y en la carpeta 2_Backups_BD del medio de entrega digital se incluyen todos los archivos SQL "
+        "necesarios para reconstruir íntegramente la base de datos y sus datos históricos:"
+    )
+    add_styled_table(
+        doc,
+        ["Archivo SQL", "Ubicación en Proyecto", "Propósito"],
+        [
+            (
+                "backup_piscina.sql",
+                "Raíz del proyecto / 2_Backups_BD/",
+                "Respaldo completo (estructura DDL + datos históricos de mediciones, aforos, inventario, usuarios y predicciones) exportado con pg_dump --no-owner --no-privileges."
+            ),
+            (
+                "auth_migration.sql",
+                "backend/sql/ / 2_Backups_BD/",
+                "Script de migración de seguridad que habilita campos de autenticación JWT, doble factor (2FA), control de intentos fallidos y tabla log_auditoria."
+            ),
+            (
+                "auto_registro_predicha.sql",
+                "backend/sql/ / 2_Backups_BD/",
+                "Script idempotente que garantiza la columna origen ('sensor' | 'predicha') en la tabla medicion para el auto-registro horario ante desconexión de sensores."
+            ),
+        ],
+        [1.75, 1.55, 3.2],
+    )
+
+    # 4.3 Supabase Cloud
+    add_heading_2(doc, "4.3 Conexión a la Base de Datos en la Nube (Supabase Cloud)")
+    add_body(
+        doc,
+        "Por defecto, el entorno productivo se conecta a PostgreSQL gestionado en Supabase Cloud (región AWS us-east-2). "
+        "El archivo backend/app/db.py administra un pool LIFO de conexiones y realiza respaldo automático entre los "
+        "puertos 5432 (conexión directa) y 6543 (Session/Transaction Pooler)."
+    )
+    add_numbered(doc, "Inicie sesión en https://supabase.com y seleccione el proyecto del sistema de la piscina.")
+    add_numbered(doc, "Ingrese a Project Settings → Database → Connection string (Pooler) para consultar Host, Port, Database y User.")
+    add_numbered(doc, "Configure dichas credenciales en las variables SUPABASE_DB_* dentro del archivo .env en la raíz del proyecto (Sección 5.1).")
+    add_numbered(doc, "Asegúrese de contar con salida TCP hacia aws-0-us-east-2.pooler.supabase.com por el puerto 5432 (o cambie a 6543 si la red local bloquea el 5432).")
+    add_numbered(doc, "Compruebe la conexión desde consola:")
     add_code_block(
         doc,
         "python -c \"import sys; sys.path.insert(0, 'backend'); from app.db import get_connection; "
-        "c = get_connection(); print('Conexión OK' if c else 'Error de conexión')\""
+        "c = get_connection(); print('Conexión exitosa a Supabase' if c else 'Error de conexión')\""
     )
 
-    # 4.2 BD Local
-    add_heading_2(doc, "4.2 Configuración de Base de Datos Local e Importación del Respaldo (.sql)")
+    # 4.4 Exportación desde Supabase
+    add_heading_2(doc, "4.4 Exportación de Respaldo desde Supabase (pg_dump)")
     add_body(
         doc,
-        "Si se desea evaluar el sistema sin conexión a Internet o de forma 100% local, el proyecto incluye el respaldo "
-        "completo backup_piscina.sql y los scripts de migración en backend/sql/ (auth_migration.sql y auto_registro_predicha.sql)."
+        "Para generar un respaldo actualizado directamente desde Supabase Cloud en formato SQL portable, ejecute el "
+        "siguiente comando (las banderas --no-owner y --no-privileges evitan conflictos de roles internos de Supabase al restaurar en local):"
     )
-
-    add_heading_3(doc, "Opción A: Restauración en PostgreSQL Local con Docker (contenedor piscina-db)")
     add_code_block(
         doc,
-        "# 1. Levantar únicamente el contenedor de PostgreSQL 17\n"
+        "pg_dump -h aws-0-us-east-2.pooler.supabase.com -p 5432 \\\n"
+        "  -U \"postgres.ofewfcnitgzipdrvrpxx\" -d postgres \\\n"
+        "  -F p -b -v --no-owner --no-privileges -f \"backup_piscina.sql\""
+    )
+
+    # 4.5 BD Local
+    add_heading_2(doc, "4.5 Creación y Restauración en Base de Datos Local (PostgreSQL)")
+    add_body(
+        doc,
+        "Si se requiere ejecutar el sistema sin acceso a Internet (entorno 100% local), utilice cualquiera de las dos "
+        "opciones siguientes con el archivo backup_piscina.sql:"
+    )
+
+    add_heading_3(doc, "Opción A: PostgreSQL Local con Docker (contenedor piscina-db - Recomendado)")
+    add_code_block(
+        doc,
+        "# 1. Iniciar únicamente el servicio PostgreSQL 17 definido en docker-compose.yml\n"
         "docker compose up -d db\n\n"
-        "# 2. Copiar el respaldo SQL al contenedor y restaurarlo\n"
+        "# 2. Copiar y restaurar el respaldo completo dentro del contenedor\n"
         "docker cp backup_piscina.sql piscina-db:/backup_piscina.sql\n"
         "docker exec -i piscina-db psql -U postgres -d postgres -f /backup_piscina.sql\n\n"
-        "# 3. Aplicar migración de columna origen para auto-registro horario (opcional, también es automática)\n"
+        "# 3. Aplicar migraciones complementarias (idempotentes)\n"
+        "docker cp backend/sql/auth_migration.sql piscina-db:/auth_migration.sql\n"
         "docker cp backend/sql/auto_registro_predicha.sql piscina-db:/auto_registro_predicha.sql\n"
+        "docker exec -i piscina-db psql -U postgres -d postgres -c \"SET search_path TO piscina_lstm3,public;\" -f /auth_migration.sql\n"
         "docker exec -i piscina-db psql -U postgres -d postgres -c \"SET search_path TO piscina_lstm3,public;\" -f /auto_registro_predicha.sql"
     )
 
-    add_heading_3(doc, "Opción B: Restauración en PostgreSQL Nativo (Windows / Linux)")
+    add_heading_3(doc, "Opción B: PostgreSQL Nativo en Windows o Linux (psql / pgAdmin 4)")
     add_code_block(
         doc,
-        "# 1. Crear la base de datos (o crearla visualmente en pgAdmin 4)\n"
+        "# 1. Crear la base de datos (o crearla visualmente desde pgAdmin 4)\n"
         "createdb -h 127.0.0.1 -p 5432 -U postgres postgres\n\n"
-        "# 2. Importar el esquema piscina_lstm3 y los datos históricos\n"
-        "psql -h 127.0.0.1 -p 5432 -U postgres -d postgres -f backup_piscina.sql"
+        "# 2. Importar esquema piscina_lstm3 y datos históricos\n"
+        "psql -h 127.0.0.1 -p 5432 -U postgres -d postgres -f backup_piscina.sql\n\n"
+        "# 3. Aplicar migración de columna origen (si no existiera en el dump)\n"
+        "psql -h 127.0.0.1 -p 5432 -U postgres -d postgres -c \"SET search_path TO piscina_lstm3,public;\" -f backend/sql/auto_registro_predicha.sql"
     )
-    add_body(
+    add_callout(
         doc,
-        "Para cambiar el backend de Supabase Cloud a la base de datos local, edite en .env únicamente "
-        "SUPABASE_DB_HOST=127.0.0.1 (si ejecuta Python nativo) o SUPABASE_DB_HOST=db (si ejecuta todo con Docker), "
-        "junto con SUPABASE_DB_USER=postgres y la contraseña definida en docker-compose.yml (LSTM_piscinaIOT)."
+        "Nota al restaurar en local:",
+        "Es normal que psql muestre advertencias sobre esquemas propios de Supabase (auth, storage o realtime) que no "
+        "existen en PostgreSQL estándar; todas las tablas del esquema del proyecto (piscina_lstm3) se restauran íntegramente."
     )
 
-    # 4.3 Variables .env
-    add_heading_2(doc, "4.3 Archivo Completo de Variables de Entorno (.env)")
+    # 4.6 Cambio Cloud <-> Local y verificación
+    add_heading_2(doc, "4.6 Cambio entre Base de Datos Cloud y Local + Verificación")
+    add_body(
+        doc,
+        "Para alternar entre Supabase Cloud y PostgreSQL Local basta con modificar las 5 variables SUPABASE_DB_* en el "
+        "archivo .env sin tocar una sola línea de código:"
+    )
+    add_styled_table(
+        doc,
+        ["Escenario de Ejecución", "SUPABASE_DB_HOST", "SUPABASE_DB_PORT", "SUPABASE_DB_USER"],
+        [
+            ("Nube (Supabase Cloud)", "aws-0-us-east-2.pooler.supabase.com", "5432 (o 6543)", "postgres.ofewfcnitgzipdrvrpxx"),
+            ("Local Nativo (Windows / Linux)", "127.0.0.1", "5432", "postgres"),
+            ("Local en Contenedores (Docker)", "db", "5432", "postgres"),
+        ],
+        [2.0, 2.15, 0.95, 1.4],
+    )
+    add_body(doc, "Verifique que las tablas y datos se restauraron correctamente consultando el esquema piscina_lstm3:")
+    add_code_block(
+        doc,
+        "psql -h 127.0.0.1 -p 5432 -U postgres -d postgres -c \\\n"
+        "  \"SELECT table_name FROM information_schema.tables WHERE table_schema = 'piscina_lstm3' ORDER BY table_name;\""
+    )
+
+    # =========================================================================
+    # SECCIÓN 5: CONFIGURACIÓN ADICIONAL (VARIABLES, RED, API, IOT)
+    # =========================================================================
+    add_heading_1(doc, "5. Configuración Adicional: Variables de Entorno, Red, API y Servicios")
+
+    # 5.1 Variables .env
+    add_heading_2(doc, "5.1 Archivo Completo de Variables de Entorno (.env)")
     add_body(
         doc,
         "El archivo .env ubicado en la raíz (sistema-piscina/.env) centraliza la conexión a base de datos, seguridad JWT, "
@@ -801,8 +927,8 @@ def create_manual_docx(output_paths):
         "y genere una 'Contraseña de aplicación' de 16 caracteres para asignarla a SMTP_PASSWORD."
     )
 
-    # 4.4 Red, API, Firewall, Hardware
-    add_heading_2(doc, "4.4 Configuración de Red, API, Puertos, Firewall y Hardware IoT")
+    # 5.2 Red, API, Firewall, Hardware
+    add_heading_2(doc, "5.2 Configuración de Red, API, Puertos, Firewall y Hardware IoT")
     add_body(
         doc,
         "Para garantizar la comunicación entre el servidor FastAPI, los clientes web/móviles, los microcontroladores "
@@ -837,8 +963,8 @@ def create_manual_docx(output_paths):
         bold_prefix="Configuración del nodo ESP32: "
     )
 
-    # 4.5 Verificación, Credenciales y Simulador
-    add_heading_2(doc, "4.5 Verificación de la Instalación, Credenciales Iniciales y Simulador IoT")
+    # 5.3 Verificación, Credenciales y Simulador
+    add_heading_2(doc, "5.3 Verificación de la Instalación, Credenciales Iniciales y Simulador IoT")
     add_body(doc, "Una vez iniciados los servicios, realice las siguientes comprobaciones:")
     add_numbered(doc, "Verifique la salud del Backend abriendo http://localhost:8000/health (debe responder {\"status\": \"ok\"}) y la documentación interactiva en http://localhost:8000/docs.")
     add_numbered(doc, "Verifique el estado del auto-registro horario en http://localhost:8000/api/auto-registro/estado.")
@@ -865,9 +991,9 @@ def create_manual_docx(output_paths):
     )
 
     # =========================================================================
-    # SECCIÓN 5: SOLUCIÓN DE PROBLEMAS COMUNES
+    # SECCIÓN 6: SOLUCIÓN DE PROBLEMAS COMUNES
     # =========================================================================
-    add_heading_1(doc, "5. Solución de Problemas Comunes (Troubleshooting)")
+    add_heading_1(doc, "6. Solución de Problemas Comunes (Troubleshooting)")
     add_styled_table(
         doc,
         ["Problema", "Causa Probable", "Solución Recomendada"],
@@ -880,7 +1006,7 @@ def create_manual_docx(output_paths):
             (
                 "Fallo de conexión a Supabase Cloud",
                 "Puerto 5432 bloqueado por firewall/red o credenciales incorrectas en .env.",
-                "Cambie en .env SUPABASE_DB_PORT=6543 (Session Pooler), verifique salida a Internet o cambie a PostgreSQL local siguiendo la Sección 4.2."
+                "Cambie en .env SUPABASE_DB_PORT=6543 (Session Pooler), verifique salida a Internet o cambie a PostgreSQL local siguiendo la Sección 4.5."
             ),
             (
                 "Puerto 8000 o 3000 ocupado",
@@ -890,7 +1016,7 @@ def create_manual_docx(output_paths):
             (
                 "Error de red o bloqueo CORS desde otro dispositivo",
                 "Firewall bloqueando puertos 3000/8000 o CORS restringido.",
-                "Verifique que CORS_ORIGINS=* esté activo en .env y habilite los puertos 3000 y 8000 en el firewall del sistema (Sección 4.4)."
+                "Verifique que CORS_ORIGINS=* esté activo en .env y habilite los puertos 3000 y 8000 en el firewall del sistema (Sección 5.2)."
             ),
             (
                 "Sensores sin señal durante la jornada",
@@ -912,10 +1038,10 @@ def create_manual_docx(output_paths):
     )
 
     # =========================================================================
-    # SECCIÓN 6: ENTREGA EN DIGITAL DEL PROYECTO DE GRADO
+    # SECCIÓN 7: ENTREGA EN DIGITAL DEL PROYECTO DE GRADO
     # =========================================================================
     doc.add_page_break()
-    add_heading_1(doc, "6. Guía para la Entrega en Digital del Proyecto de Grado")
+    add_heading_1(doc, "7. Guía para la Entrega en Digital del Proyecto de Grado")
     add_body(
         doc,
         "En cumplimiento de las disposiciones oficiales de Taller de Graduación II, el proyecto completo deberá "
@@ -923,7 +1049,7 @@ def create_manual_docx(output_paths):
         "virus y listo para su verificación en cualquier equipo estándar."
     )
 
-    add_heading_2(doc, "6.1 Datos Oficiales y Consideraciones de Entrega")
+    add_heading_2(doc, "7.1 Datos Oficiales y Consideraciones de Entrega")
     add_styled_table(
         doc,
         ["Concepto", "Detalle Oficial"],
@@ -938,7 +1064,7 @@ def create_manual_docx(output_paths):
         [2.2, 4.3],
     )
 
-    add_heading_2(doc, "6.2 Rótulo Oficial del Dispositivo Físico (USB / DVD)")
+    add_heading_2(doc, "7.2 Rótulo Oficial del Dispositivo Físico (USB / DVD)")
     add_code_block(
         doc,
         "========================================================================\n"
@@ -955,7 +1081,7 @@ def create_manual_docx(output_paths):
         font_size=8.8,
     )
 
-    add_heading_2(doc, "6.3 Estructura Recomendada de Carpetas en la Memoria USB / DVD")
+    add_heading_2(doc, "7.3 Estructura Recomendada de Carpetas en la Memoria USB / DVD")
     add_body(doc, "La raíz del dispositivo de entrega debe organizarse con la siguiente estructura de carpetas:")
     add_code_block(
         doc,
@@ -980,7 +1106,7 @@ def create_manual_docx(output_paths):
         "│   ├── INICIAR_SISTEMA_WINDOWS.bat     (Lanzador automatizado de un clic para Windows)\n"
         "│   ├── INICIAR_SISTEMA_LINUX.sh        (Lanzador automatizado para Linux)\n"
         "│   └── Modelos_Entrenados/             (lstm_piscina_model.pth, scaler_x/y.joblib, XGBoost)\n"
-        "└── 5_Manuales_Documentacion/\n"
+        "└── 5_Manual_de_Instalacion/\n"
         "    ├── MANUAL_DE_INSTALACION.docx      (Manual técnico editable en Word)\n"
         "    ├── MANUAL_DE_INSTALACION.pdf       (Manual técnico en formato PDF)\n"
         "    ├── GUIA_MIGRACION_BD_LOCAL.md      (Guía detallada de migración Supabase -> Local)\n"
@@ -988,7 +1114,7 @@ def create_manual_docx(output_paths):
         font_size=8.3,
     )
 
-    add_heading_2(doc, "6.4 Lista de Verificación Previa a la Entrega")
+    add_heading_2(doc, "7.4 Lista de Verificación Previa a la Entrega")
     add_bullet(doc, "Se excluyeron carpetas pesadas regenerables (node_modules, .venv, __pycache__) si el espacio en DVD es limitado, conservando requirements.txt y package.json.", bold_prefix="[  ] Limpieza del paquete: ")
     add_bullet(doc, "El archivo backup_piscina.sql se restauró con éxito en una prueba limpia y los modelos .pth / .joblib están incluidos.", bold_prefix="[  ] Integridad de BD y modelos: ")
     add_bullet(doc, "El USB o DVD fue escaneado con antivirus y verificado en una segunda computadora.", bold_prefix="[  ] Verificación de lectura y antivirus: ")
